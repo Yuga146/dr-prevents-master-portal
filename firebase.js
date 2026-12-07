@@ -28,3 +28,12 @@ export function startSync(key){
  onAuthStateChanged(auth,user=>{if(user){overlay.style.display='none';notify('Signed in - connecting cloud');connect();}else{overlay.style.display='flex';ready=false;if(unsubscribe){unsubscribe();unsubscribe=null;}notify('Sign in required');}},err=>{console.error('Firebase auth failed',err);error.textContent=err.message;});
  return {module,signOut:()=>signOut(auth)};
 }
+
+// Independent directory sync; reuse the existing staff authentication session.
+export function startRosterDirectories(panelOnly=false){
+ const entries=panelOnly?[['drprevents_panel_branches_v1','panelBranches']]:[['prevents_roster_doctors_v2','doctorsV2'],['prevents_roster_branches_v1','rosterBranches']];
+ const originalSet=Storage.prototype.setItem;
+ const states=new Map(entries.map(([key,module])=>[key,{ref:doc(db,'workspaceData',module),ready:false,stop:null}]));
+ Storage.prototype.setItem=function(key,value){const state=states.get(key);if(this===localStorage&&state){if(!state.ready||!auth.currentUser){throw new Error('Directory cloud connection not ready. Please retry after reconnecting.');}else{setDoc(state.ref,{value:String(value),updatedAt:serverTimestamp()}).catch(err=>{console.error(err);alert('Directory sync failed. Please check Firebase permissions and retry.');});}}return originalSet.apply(this,arguments);};
+ onAuthStateChanged(auth,user=>{for(const [key,state] of states){if(state.stop)state.stop();state.stop=null;state.ready=false;if(!user)continue;state.stop=onSnapshot(state.ref,snapshot=>{const value=snapshot.exists()?snapshot.data().value:null;if(typeof value==='string'){try{if(Array.isArray(JSON.parse(value)))originalSet.call(localStorage,key,value);}catch(err){console.error(err);}}state.ready=true;},err=>{state.ready=false;console.error('Directory sync failed',err);});}});
+}
