@@ -302,7 +302,7 @@ footer {
   .manage-row { align-items: flex-start; }
 }
 </style>
-<script type="module">import {startSync} from "https://yuga146.github.io/dr-prevents-master-portal/firebase.js";startSync('drprevents_panel_finder_v2');</script>
+<script type="module">import {startSync,startRosterDirectories} from "https://yuga146.github.io/dr-prevents-master-portal/firebase.js?v=portal3";startSync('drprevents_panel_finder_v2');startRosterDirectories(true);</script>
 </head>
 
 <body>
@@ -326,6 +326,8 @@ footer {
       <button class="secondary" onclick="exportData()">Export Backup</button>
       <button class="secondary" onclick="document.getElementById('importFile').click()">Import Backup</button>
       <button class="secondary" onclick="openManage()">Manage Panels</button>
+      <button class="secondary" onclick="addPanelBranch()">+ Add New Branch</button>
+      <button class="secondary" onclick="managePanelBranches()">Manage Branches</button>
       <button class="primary" onclick="openForm()">+ Add New Panel</button>
       <input id="importFile" type="file" accept=".json" hidden onchange="importData(event)">
     </div>
@@ -439,6 +441,14 @@ const BRANCHES = {
   TPN: "Taipan"
 };
 
+const PANEL_BRANCH_KEY = 'drprevents_panel_branches_v1';
+const BASE_PANEL_BRANCHES = {...BRANCHES};
+function customPanelBranches(){try{const a=JSON.parse(localStorage.getItem(PANEL_BRANCH_KEY));return Array.isArray(a)?a:[];}catch{return [];}}
+function loadPanelBranches(){for(const k of Object.keys(BRANCHES))delete BRANCHES[k];Object.assign(BRANCHES,BASE_PANEL_BRANCHES);for(const b of customPanelBranches()){if(b && /^[A-Z0-9]{1,16}$/.test(b.code)&&typeof b.name==='string'&&!Object.hasOwn(BRANCHES,b.code))BRANCHES[b.code]=b.name;}}
+function persistPanelBranches(a){try{localStorage.setItem(PANEL_BRANCH_KEY,JSON.stringify(a));}catch(e){alert(e.message);return;}loadPanelBranches();setupBranches();render();}
+function addPanelBranch(){const raw=prompt('New branch code (e.g. CH)');if(raw===null)return;const code=raw.trim().toUpperCase();if(!/^[A-Z0-9]{1,16}$/.test(code)||Object.hasOwn(BRANCHES,code)){alert('Invalid or duplicate branch code.');return;}const n=prompt('Branch name');if(n===null)return;const name=n.trim();if(!name||name.length>100||Object.values(BRANCHES).some(v=>v.toLowerCase()===name.toLowerCase())){alert('Invalid or duplicate branch name.');return;}persistPanelBranches([...customPanelBranches(),{code,name}]);}
+function managePanelBranches(){const a=customPanelBranches();if(!a.length){alert('No custom branches yet. Existing official branches are protected.');return;}const raw=prompt('Enter custom branch code to manage:\n'+a.map(b=>b.code+' - '+b.name).join('\n'));if(raw===null)return;const code=raw.trim().toUpperCase();const b=a.find(x=>x.code===code);if(!b)return;const name=prompt('Enter new branch name, or leave blank to remove:',b.name);if(name===null)return;if(!name.trim()){if(panels.some(p=>(p.branches||[]).includes(code))){alert('Branch is assigned to panels. Remove those assignments before deleting.');return;}if(confirm('Remove '+b.name+'?'))persistPanelBranches(a.filter(x=>x.code!==code));}else{if(name.trim().length>100||Object.entries(BRANCHES).some(([k,v])=>k!==code&&v.toLowerCase()===name.trim().toLowerCase())){alert('Invalid or duplicate name.');return;}persistPanelBranches(a.map(x=>x.code===code?{...x,name:name.trim()}:x));}}
+loadPanelBranches();
 const FIVE = ["SD","KP","ST","JI","DJ"];
 const SEVEN = [...FIVE,"SS15","PJOT"];
 const TEN = [...SEVEN,"BPP","KK","TPN"];
@@ -587,6 +597,8 @@ function setupBranches() {
   const filter = document.getElementById("branchFilter");
   const checks = document.getElementById("branchChecks");
 
+  const selected=filter.value; const checked=new Set([...checks.querySelectorAll('input:checked')].map(c=>c.value));
+  filter.replaceChildren(new Option("All Branches","")); checks.replaceChildren();
   Object.entries(BRANCHES).forEach(([code,name]) => {
     const option = document.createElement("option");
     option.value = code;
@@ -597,10 +609,11 @@ function setupBranches() {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.name = "branches";
-    checkbox.value = code;
+    checkbox.value = code; checkbox.checked=checked.has(code);
     label.append(checkbox,document.createTextNode(code + " - " + name));
     checks.appendChild(label);
   });
+  filter.value=Object.hasOwn(BRANCHES,selected)?selected:"";
 }
 
 // PANEL DIRECTORY
@@ -832,8 +845,8 @@ function importData(event) {
 
 // START APPLICATION
 setupBranches();
+let lastPanelBranches=localStorage.getItem(PANEL_BRANCH_KEY);setInterval(()=>{const next=localStorage.getItem(PANEL_BRANCH_KEY);if(next!==lastPanelBranches){lastPanelBranches=next;loadPanelBranches();setupBranches();render();}},1000);
 applyTheme(localStorage.getItem(THEME_KEY) || "light");
-save();
 render();
 </script>
 </body>
