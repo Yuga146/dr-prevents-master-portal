@@ -309,7 +309,7 @@
       margin-bottom: 10px;
     }
   </style>
-<script type="module">import {startSync} from "https://yuga146.github.io/dr-prevents-master-portal/firebase.js";startSync('prevents_roster_v14');</script>
+<script type="module">import {startSync} from "https://yuga146.github.io/dr-prevents-master-portal/firebase.js?v=portal3";startSync('prevents_roster_v14');</script>
 </head>
 <body>
 
@@ -1111,14 +1111,15 @@
 /* Additive roster upgrade: original functions and roster data retained. */
 (() => {
  const seed = 'Ahmad|Alyssa|Amuthen|Aqilah|Aruna|Arvind|Chagani|Divia|Gaithri|Ganesa|Givianaa|Hamsa|Hema|Hons|Karpagam|Kavitha R|Khirren|Kumar|Loshy|Mohana|Narmatha|Natisha|Navinder|Nendheni|Preeshantini|Privitha|Rajnandini|Ramanan|Rathika|Renujit|Sandy|Sathilan|Shan|Shateish|Swarna|Teshvinder|Vanessa|Yaasvini|Yashwini|Yetesh|Yoges'.split('|');
- const DK='prevents_roster_doctors_v1', BK='prevents_roster_branches_v1', RK='prevents_roster_v14';
+ const DK='prevents_roster_doctors_v2', BK='prevents_roster_branches_v1', RK='prevents_roster_v14';
  const el=id=>document.getElementById(id);
  const clean=v=>String(v??'').trim().replace(/^(?:dr\.?\s+)+/i,'').trim().replace(/\s+/g,' ');
  const key=v=>clean(v).toLowerCase();
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const read=k=>{try{const x=JSON.parse(localStorage.getItem(k));return Array.isArray(x)?x:[]}catch{return []}};
  const baseBranches=BRANCHES.slice();
- function doctors(){const map=new Map();for(const n of [...seed,...read(DK),...roster.map(x=>x.doc)]){if(clean(n)&&!map.has(key(n)))map.set(key(n),clean(n));}return [...map.values()].sort((a,b)=>a.localeCompare(b));}
+ function doctors(){const map=new Map();const source=localStorage.getItem(DK)===null?seed:read(DK);for(const n of source){if(clean(n)&&!map.has(key(n)))map.set(key(n),clean(n));}return [...map.values()].sort((a,b)=>a.localeCompare(b));}
+ function updateDoctors(names){try{localStorage.setItem(DK,JSON.stringify(names));}catch(e){alert(e.message);return false;}refreshDirectory();refreshManage();suggest();renderView();return true;}
  function refreshBranches(){const old=el('branchInput').value;const map=new Map(baseBranches.map(b=>[b.code,b]));for(const b of read(BK)){if(b&&/^[A-Z0-9]{1,16}$/.test(b.code)&&b.code!=='ALL'&&/^[\p{L}\p{N} .&()/-]{1,80}$/u.test(b.name)&&!map.has(b.code))map.set(b.code,b);}BRANCHES.splice(0,BRANCHES.length,...map.values());populateBranches();if(map.has(old))el('branchInput').value=old;if(selectedBranch!=='ALL'&&!map.has(selectedBranch))selectedBranch='ALL';renderChips();}
  const input=el('docNameInput');
  const wrap=document.createElement('div');wrap.style.cssText='display:flex;align-items:center;gap:8px';input.before(wrap);const prefix=document.createElement('span');prefix.textContent='Dr';prefix.style.fontWeight='800';wrap.append(prefix,input);input.placeholder='Type doctor name';input.style.paddingLeft='0.7rem';
@@ -1127,7 +1128,10 @@
  input.addEventListener('input',suggest);input.addEventListener('focus',suggest);
  const admin=document.createElement('div');admin.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:12px 0';el('adminPanel').querySelector('form').before(admin);
  function button(parent,label,fn){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=fn;parent.append(b);return b;}
- button(admin,'+ Add New Doctor',()=>{if(!isAdminActive)return;const raw=prompt('Enter doctor name (without Dr)');if(raw===null)return;const n=clean(raw);if(!/^[\p{L}\p{M} .’'-]{1,100}$/u.test(n)){alert('Enter a valid doctor name.');return;}if(doctors().some(d=>key(d)===key(n))){alert('Doctor already exists.');return;}localStorage.setItem(DK,JSON.stringify([...read(DK),n]));refreshDirectory();suggest();alert('Doctor added.');});
+ button(admin,'+ Add New Doctor',()=>{if(!isAdminActive)return;const raw=prompt('Enter doctor name (without Dr)');if(raw===null)return;const n=clean(raw);if(!/^[\p{L}\p{M} .’'-]{1,100}$/u.test(n)){alert('Enter a valid doctor name.');return;}if(doctors().some(d=>key(d)===key(n))){alert('Doctor already exists.');return;}if(updateDoctors([...doctors(),n]))alert('Doctor added locally; cloud sync pending.');});
+ const manage=document.createElement('div');manage.className='upgrade-list';manage.hidden=true;admin.after(manage);
+ function refreshManage(){manage.replaceChildren();if(!isAdminActive||manage.hidden)return;const h=document.createElement('strong');h.textContent='Manage Doctors ('+doctors().length+')';manage.append(h);for(const n of doctors()){const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:8px';const label=document.createElement('span');label.textContent='Dr '+n;label.style.flex='1';line.append(label);const remove=button(line,'Remove',()=>{if(isAdminActive&&confirm('Remove Dr '+n+' from the directory? Existing shifts will be retained.'))updateDoctors(doctors().filter(d=>key(d)!==key(n)));});remove.style.width='auto';manage.append(line);}}
+ button(admin,'Manage Doctors',()=>{if(!isAdminActive)return;manage.hidden=!manage.hidden;refreshManage();});
  button(admin,'+ Add New Branch',()=>{if(!isAdminActive)return;const raw=prompt('Enter unique branch code (e.g. CH)');if(raw===null)return;const code=raw.trim().toUpperCase();if(!/^[A-Z0-9]{1,16}$/.test(code)||code==='ALL'||BRANCHES.some(b=>b.code===code)){alert('Invalid or duplicate branch code.');return;}const name=prompt('Enter branch name');if(name===null)return;const n=name.trim().toUpperCase();if(!/^[\p{L}\p{N} .&()/-]{1,80}$/u.test(n)||BRANCHES.some(b=>b.name.toLowerCase()===n.toLowerCase())){alert('Invalid or duplicate branch name.');return;}localStorage.setItem(BK,JSON.stringify([...read(BK),{code,name:n}]));refreshBranches();el('branchInput').value=code;renderView();});
  const search=el('searchInput'), row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:flex-start';const searchWrap=search.parentElement;searchWrap.before(row);row.append(searchWrap);searchWrap.style.flex='1';
  const dirBtn=button(row,'',()=>{directory.hidden=!directory.hidden;dirBtn.setAttribute('aria-expanded',String(!directory.hidden));if(!directory.hidden)refreshDirectory();});dirBtn.innerHTML='<i class="fa-solid fa-address-book"></i>';dirBtn.title='View all doctors';dirBtn.setAttribute('aria-label','View all doctors');dirBtn.setAttribute('aria-expanded','false');dirBtn.style.padding='0.7rem';
@@ -1145,14 +1149,13 @@
  renderDoctorSearch=function(query,branchFilter,dateFilter){const q=key(query),day=el('dayFilter').value;const now=new Date();const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');const names=doctors().filter(n=>key(n).includes(q));const card=el('searchResultCard');let html='<h3 style="color:var(--accent-primary)">Duty Schedule &amp; Location Summary</h3>';if(!names.length)html+='<p>No matching doctors found.</p>';for(const n of names){const matches=roster.filter(s=>key(s.doc)===key(n)&&s.date>=today&&(branchFilter==='ALL'||s.branch===branchFilter)&&(!dateFilter||s.date===dateFilter)&&(day==='ALL'||s.day===day)).sort((a,b)=>a.date.localeCompare(b.date));html+='<section style="margin-top:16px"><h3>Dr '+esc(n)+'</h3>';if(!matches.length)html+='<p style="color:var(--text-muted)">No upcoming shifts found for the selected filters.</p>';else{html+='<div class="table-responsive"><table><thead><tr><th>Date</th><th>Day</th><th>Duty time</th><th>Branch</th></tr></thead><tbody>';for(const m of matches){const time=m.type==='DAY'?'8:00 AM - 8:00 PM':m.type==='NIGHT'?'8:00 PM - 8:00 AM':'Standby (SB)';const b=BRANCHES.find(b=>b.code===m.branch);html+='<tr><td>'+esc(m.date.split('-').reverse().join('/'))+'</td><td>'+esc(m.day)+'</td><td>'+esc(time)+(m.note?' ('+esc(m.note)+')':'')+'</td><td>'+esc(b?b.name:m.branch)+'</td></tr>';}html+='</tbody></table></div>';}html+='</section>';}card.innerHTML=html;};
  const style=document.createElement('style');style.textContent='.upgrade-list{max-height:280px;overflow:auto;border:1px solid var(--border-color);border-radius:8px;padding:8px;margin-bottom:10px;background:var(--bg-card)}.upgrade-list[hidden]{display:none}.upgrade-list .btn{display:flex;width:100%;margin:3px 0;text-align:left}.upgrade-list strong{display:block;padding:5px}';document.head.append(style);
  let last=[localStorage.getItem(RK),localStorage.getItem(DK),localStorage.getItem(BK)];
- function syncView(){const next=[localStorage.getItem(RK),localStorage.getItem(DK),localStorage.getItem(BK)];if(next[0]!==last[0]){try{const data=JSON.parse(next[0]);if(Array.isArray(data)){if(JSON.stringify(data)!==JSON.stringify(roster)){roster=data;cancelEditMode();}renderView();}}catch{}}if(next[2]!==last[2]){refreshBranches();renderView();}if(next.some((v,i)=>v!==last[i])){if(!directory.hidden)refreshDirectory();}last=next;}
+ function syncView(){const next=[localStorage.getItem(RK),localStorage.getItem(DK),localStorage.getItem(BK)];if(next[0]!==last[0]){try{const data=JSON.parse(next[0]);if(Array.isArray(data)){if(JSON.stringify(data)!==JSON.stringify(roster)){roster=data;cancelEditMode();}renderView();}}catch{}}if(next[2]!==last[2]){refreshBranches();renderView();}if(next.some((v,i)=>v!==last[i])){if(!directory.hidden)refreshDirectory();refreshManage();if(next[1]!==last[1]){suggest();renderView();}}last=next;}
  refreshBranches();refreshDirectory();window.addEventListener('storage',syncView);setInterval(syncView,1000);
 })();
 </script>
 <script type="module">
-import {startSync} from "https://yuga146.github.io/dr-prevents-master-portal/firebase.js";
-startSync('prevents_roster_doctors_v1');
-startSync('prevents_roster_branches_v1');
+import {startRosterDirectories} from "https://yuga146.github.io/dr-prevents-master-portal/firebase.js?v=portal3";
+startRosterDirectories();
 </script>
 
 </body>
