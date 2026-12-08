@@ -1180,5 +1180,28 @@ import {startRosterDirectories} from "https://yuga146.github.io/dr-prevents-mast
 startRosterDirectories();
 </script>
 
+<script>
+(function(){
+ for(const id of ['dateInput','dateFilter']){
+  const native=document.getElementById(id), required=native.required;
+  const wrap=document.createElement('span');wrap.style.cssText='display:flex;align-items:center;gap:6px;width:100%';native.before(wrap);wrap.append(native);native.style.setProperty('display','none','important');native.required=false;
+  const text=document.createElement('input');text.type='text';text.placeholder='DD/MM/YYYY';text.inputMode='numeric';text.maxLength=10;text.required=required;text.setAttribute('aria-label',id==='dateInput'?'Shift date (DD/MM/YYYY)':'Filter date (DD/MM/YYYY)');text.style.cssText='flex:1;min-width:0;width:100%';wrap.prepend(text);
+  const button=document.createElement('button');button.type='button';button.className='btn secondary';button.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';button.title='Open calendar';button.setAttribute('aria-label','Open calendar');wrap.append(button);
+  const desc=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  const sync=()=>{text.value=native.value?native.value.split('-').reverse().join('/'):'';text.setCustomValidity('');};
+  Object.defineProperty(native,'value',{configurable:true,get(){return desc.get.call(this)},set(v){desc.set.call(this,v);sync();}});
+  function apply(){const v=text.value.trim();if(!v){desc.set.call(native,'');text.setCustomValidity('');return true;}const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);const iso=m?m[3]+'-'+m[2]+'-'+m[1]:'';desc.set.call(native,iso);const valid=!!iso&&native.value===iso;text.setCustomValidity(valid?'':'Enter a valid date in DD/MM/YYYY format.');return valid;}
+  const changed=()=>native.dispatchEvent(new Event('change',{bubbles:true}));
+  text.addEventListener('input',apply);text.addEventListener('change',()=>{if(apply())changed();else text.reportValidity();});native.addEventListener('change',sync);
+  button.onclick=()=>{
+   const d=document.createElement('dialog');d.style.cssText='width:min(340px,90vw);padding:16px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-card,#161b22);color:var(--text-primary,#eee)';
+   const initial=native.value?new Date(native.value+'T00:00:00'):new Date();let year=initial.getFullYear(),month=initial.getMonth();
+   function btn(label,fn){const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent=label;b.onclick=fn;return b;}
+   function draw(){d.replaceChildren();const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px';const title=document.createElement('strong');title.textContent=new Date(year,month,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'});function move(n){const x=new Date(year,month+n,1);year=x.getFullYear();month=x.getMonth();draw();}head.append(btn('‹',()=>move(-1)),title,btn('›',()=>move(1)));d.append(head);const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center';for(const day of ['Mo','Tu','We','Th','Fr','Sa','Su']){const t=document.createElement('span');t.textContent=day;grid.append(t);}for(let i=0;i<(new Date(year,month,1).getDay()+6)%7;i++)grid.append(document.createElement('span'));for(let day=1;day<=new Date(year,month+1,0).getDate();day++){const iso=[String(year).padStart(4,'0'),String(month+1).padStart(2,'0'),String(day).padStart(2,'0')].join('-');const b=btn(String(day),()=>{native.value=iso;changed();d.close();});b.style.cssText='padding:6px 0;min-width:0';if(iso===native.value)b.style.outline='2px solid #58a6ff';grid.append(b);}d.append(grid);const foot=document.createElement('div');foot.style.cssText='display:flex;justify-content:flex-end;gap:8px;margin-top:12px';foot.append(btn('Clear',()=>{native.value='';changed();d.close();}),btn('Close',()=>d.close()));d.append(foot);}
+   d.addEventListener('close',()=>{d.remove();button.focus();});document.body.append(d);draw();d.showModal();
+  };sync();
+ }
+})();
+</script>
 </body>
 </html>
